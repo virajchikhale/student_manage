@@ -4,19 +4,19 @@ require_once __DIR__ . '/admin_includes/layout.php';
 $me = admin_header('People', 'users');
 
 $groups = [
-    'admin'     => ['fa-cog',  "SELECT id, first_name, last_name, email, phone, NULL AS dept, NULL AS boss FROM admin_reg ORDER BY id"],
-    'principal' => ['fa-briefcase',  "SELECT id, first_name, last_name, email, phone, NULL AS dept, NULL AS boss FROM principal_reg ORDER BY id"],
+    'admin'     => ['fa-cog',  "SELECT id, first_name, last_name, email, phone, NULL AS dept, NULL AS boss, TRUE AS approved FROM admin_reg ORDER BY id"],
+    'principal' => ['fa-briefcase',  "SELECT id, first_name, last_name, email, phone, NULL AS dept, NULL AS boss, TRUE AS approved FROM principal_reg ORDER BY id"],
     'hod'       => ['fa-shield-alt', "SELECT h.id, h.first_name, h.last_name, h.email, h.phone, d.name AS dept,
-                           NULLIF(TRIM(CONCAT(p.first_name, ' ', p.last_name)), '') AS boss
+                           NULLIF(TRIM(CONCAT(p.first_name, ' ', p.last_name)), '') AS boss, h.approved
                     FROM hod_reg h LEFT JOIN department d ON d.id = h.department_id
                     LEFT JOIN principal_reg p ON p.id = h.report_to ORDER BY h.id"],
     'teacher'   => ['fa-id-badge', "SELECT t.id, t.first_name, t.last_name, t.email, t.phone, d.name AS dept,
-                           NULLIF(TRIM(CONCAT(h.first_name, ' ', h.last_name)), '') AS boss
+                           NULLIF(TRIM(CONCAT(h.first_name, ' ', h.last_name)), '') AS boss, t.approved
                     FROM teacher_reg t LEFT JOIN department d ON d.id = t.department_id
                     LEFT JOIN hod_reg h ON h.id = t.report_to ORDER BY t.id"],
 ];
 ?>
-<p class="lead-text">Everyone who can sign in to the system. Students are managed under <a href="<?php echo e(url('app/students.php')); ?>">Students</a>.</p>
+<p class="lead-text">Everyone with an account. Pending teachers and HODs cannot sign in until their HOD or a principal approves them under Staff. Students are managed under <a href="<?php echo e(url('app/students.php')); ?>">Students</a>.</p>
 <?php foreach ($groups as $role => [$icon, $sql]) {
     $rows = db()->query($sql)->fetchAll(); ?>
 <div class="card">
@@ -27,7 +27,7 @@ $groups = [
         <tbody>
         <?php foreach ($rows as $r) { $name = full_name($r); ?>
             <tr>
-                <td><div class="person"><?php echo avatar($name); ?><div><?php echo e($name); ?><small><?php echo e($r['email']); ?></small></div></div></td>
+                <td><div class="person"><?php echo avatar($name); ?><div><?php echo e($name); ?> <?php echo $r['approved'] ? '' : badge('Pending', 'warning'); ?><small><?php echo e($r['email']); ?></small></div></div></td>
                 <td><?php echo e($r['phone']); ?></td>
                 <td><?php echo e($r['dept'] ?? '—'); ?></td>
                 <td><?php echo e(trim((string) ($r['boss'] ?? '')) ?: '—'); ?></td>

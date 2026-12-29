@@ -28,14 +28,14 @@ $put = fn (array $row) => fputcsv($out, array_map($safe, $row));
 if ($type === 'attendance') {
     $put(['Roll no', 'Name', 'Present', 'Late', 'Absent', 'Sessions', 'Attendance %']);
     foreach (report_attendance($course, parse_date($_GET['from'] ?? ''), parse_date($_GET['to'] ?? '')) as $r) {
-        $put([$r['roll_no'], full_name($r), $r['present'], $r['late'], $r['absent'], $r['held'], $r['pct']]);
+        $put([$r['roll_no'], full_name($r), $r['present'], $r['late'], $r['absent'], $r['held'], $r['held'] ? $r['pct'] : '']);
     }
 } elseif ($type === 'results') {
     [$exams, $rows] = report_results($course);
     $put(array_merge(['Roll no', 'Name'], array_map(fn ($x) => $x['title'] . ' (/' . $x['max_marks'] . ')', $exams), ['Total', 'Max', 'Percent', 'Grade']));
     foreach ($rows as $r) {
         $put(array_merge([$r['roll_no'], full_name($r)], array_map(fn ($x) => $r['per'][(int) $x['id']] ?? '', $exams),
-            [$r['total'], $r['max'], $r['pct'], $r['grade']]));
+            $r['max'] ? [$r['total'], $r['max'], $r['pct'], $r['grade']] : ['', '', '', '']));
     }
 } else {
     $put(['Roll no', 'Name', 'Course', 'Attended', 'Sessions', 'Attendance %']);

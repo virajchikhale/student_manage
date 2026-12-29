@@ -12,7 +12,7 @@ if ($mineOnly) {
 $formDepts = $manage ? departments_for($me) : [];
 $teachers = [];
 if ($manage) {
-    $sql = 'SELECT id, first_name, last_name, department_id FROM teacher_reg' . ($me['role'] === 'hod' ? ' WHERE department_id = ' . (int) $me['department_id'] : '') . ' ORDER BY first_name';
+    $sql = 'SELECT id, first_name, last_name, department_id FROM teacher_reg WHERE approved' . ($me['role'] === 'hod' ? ' AND department_id = ' . (int) $me['department_id'] : '') . ' ORDER BY first_name';
     $teachers = $pdo->query($sql)->fetchAll();
 }
 // Average attendance per course

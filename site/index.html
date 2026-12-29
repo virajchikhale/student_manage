@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Management System: attendance, marks and reports for five roles</title>
+  <meta name="description" content="A PHP and PostgreSQL system for a college: attendance, marks and reports, with a separate view for each of five roles. Screenshot tour with invented data.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="page.css">
+</head>
+<body>
+  <header>
+    <h1>Student Management System</h1>
+    <p class="lede">Attendance, marks and reports for a college, where admin, principal, head of department, teacher and student each see only what their role allows.</p>
+    <p><a href="#tour">See the tour</a>, <a href="#run">run it yourself</a> or read the <a href="https://github.com/virajchikhale/student_manage">source on GitHub</a>.</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="why">
+      <h2 id="why">Problem and result</h2>
+      <p>One class register is used by many people with different rights: a teacher marks it, a head of department checks it, a student wants to see only one line of it. Here they share one set of records, and the server checks role, department and course on every page and request.</p>
+    </section>
+
+    <section id="tour" aria-labelledby="tour-title">
+      <h2 id="tour-title">One college, five roles</h2>
+      <p><span class="label">Screenshots, not a live app</span></p>
+      <p>Taken from the app running in its demo mode. All people, marks and dates are invented. Follow the course CS302, Database Systems, from department to student. Select a picture to open it full size.</p>
+      <div class="shots">
+        <figure>
+          <a href="assets/admin.webp"><img src="assets/admin.webp" width="1600" height="950" alt="Admin dashboard: 23 active students, 9 courses, 7 teachers, 71.9% average attendance, a bar chart of the last ten sessions and three notices"></a>
+          <figcaption><strong>Admin: the whole institution</strong> Counts, attendance trend and notices for all four departments. The admin also manages departments and accounts, and hands out the code a new principal needs. Each code works once.</figcaption>
+        </figure>
+        <figure>
+          <a href="assets/principal.webp"><img src="assets/principal.webp" width="1458" height="345" loading="lazy" alt="List titled Waiting for approval with one HOD and one teacher sign-up, each with Approve and Reject buttons"></a>
+          <figcaption><strong>Principal: approving sign-ups</strong> Teachers and heads of department register themselves with an e-mailed code, but cannot sign in until someone approves them. A principal decides on both; a head of department decides on teachers of that department.</figcaption>
+        </figure>
+        <figure>
+          <a href="assets/hod.webp"><img src="assets/hod.webp" width="1600" height="1000" loading="lazy" alt="Results report for CS302 Database Systems: three exams, class average 70.7%, and six students with marks, total, percentage and grade"></a>
+          <figcaption><strong>Head of department: results of CS302</strong> Only courses of the own department can be opened. The report covers every exam of the course, can be exported as CSV, and keeps students who have since moved to another semester.</figcaption>
+        </figure>
+        <figure>
+          <a href="assets/attendance.webp"><img src="assets/attendance.webp" width="1600" height="950" loading="lazy" alt="Attendance page for CS302 with present, late and absent buttons for six students and a chart of recent sessions"></a>
+          <figcaption><strong>Teacher: taking attendance in CS302</strong> Teachers mark only the courses they teach. Clicking a bar on the right opens that earlier session for correction.</figcaption>
+        </figure>
+        <figure>
+          <a href="assets/marks.webp"><img src="assets/marks.webp" width="1600" height="1000" loading="lazy" alt="Marks form for Unit Test 2 of CS302, out of 25, with percentage and grade beside each of the students"></a>
+          <figcaption><strong>Teacher: entering marks in CS302</strong> Percentage and grade follow while typing. The server rejects marks above the maximum.</figcaption>
+        </figure>
+        <figure>
+          <a href="assets/student.webp"><img src="assets/student.webp" width="1600" height="1000" loading="lazy" alt="Student dashboard: 50% attendance, 55.6% average marks, grade C, attendance bars for three courses and recent results"></a>
+          <figcaption><strong>Student: own record only</strong> The first student in the CS302 list, signed in. Attendance below 75% is coloured as a warning; other students cannot be opened.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="how">
+      <h2 id="how">How it works</h2>
+      <p>Plain PHP pages show the data, and a small set of JSON endpoints changes it. Both load the same file, which opens the session, looks up the account again on every request and applies the same permission functions. A password change or a withdrawn account therefore takes effect on the next click.</p>
+      <p>A course belongs to a department and a semester, and its class is every active student in both, so there are no enrolment lists to maintain.</p>
+      <h3>Stack</h3>
+      <p>PHP 8.3 on Apache, PostgreSQL 16, Bootstrap and jQuery, PHPMailer, Docker Compose. The charts are plain CSS. A shell script tests a running copy over HTTP: sign-up approval, access rules, sessions, reports and rate limits.</p>
+    </section>
+
+    <section id="run" aria-labelledby="run-title">
+      <h2 id="run-title">Run it</h2>
+      <p>With Docker installed, this starts the app with the demo data shown above:</p>
+      <pre><code>git clone https://github.com/virajchikhale/student_manage.git
+cd student_manage
+DEMO=true docker compose up -d --build</code></pre>
+      <p>Open <code>http://localhost:8080</code>. Each sign-in page shows its demo login. Mail is caught locally at <code>http://localhost:8025</code>.</p>
+    </section>
+
+    <section aria-labelledby="limits">
+      <h2 id="limits">Limits</h2>
+      <ul>
+        <li>There is no second factor at sign-in.</li>
+        <li>Sessions are files inside one container, so it runs on a single server.</li>
+        <li>Attendance records who marked it; other changes leave no audit trail.</li>
+        <li>The bundled front-end libraries are old versions.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p><a href="https://github.com/virajchikhale/student_manage">github.com/virajchikhale/student_manage</a></p>
+  </footer>
+</body>
+</html>

@@ -11,14 +11,14 @@ $pass  = is_string($pass) ? $pass : '';
 if (strlen($pass) < 8) {
     fail('Password must be at least 8 characters.');
 }
-if (!valid_email($email) || !otp_consume('forgot', $role, $email, post('otp'))) {
+$account = valid_email($email) ? find_account($role, $email) : null;
+if (!$account || !otp_consume('forgot', $role, $account['email'], post('otp'))) {
     fail('Invalid or expired OTP.');
 }
 
 $table = ROLES[$role]['table'];
-$st = db()->prepare("UPDATE $table SET password = ? WHERE email = ?");
-$st->execute([password_hash($pass, PASSWORD_DEFAULT), $email]);
+db()->prepare("UPDATE $table SET password = ? WHERE id = ?")->execute([password_hash($pass, PASSWORD_DEFAULT), $account['id']]);
 
-send_mail($email, 'Alert from ' . env('MAIL_FROM_NAME', 'Student Management'),
-    'The password for ' . e($email) . ' has been changed. If this was not you, contact your administrator.');
+send_mail($account['email'], 'Alert from ' . env('MAIL_FROM_NAME', 'Student Management'),
+    'The password for ' . e($account['email']) . ' has been changed. If this was not you, contact your administrator.');
 json_out(['ok' => true, 'redirect' => url(ROLES[$role]['login'])]);

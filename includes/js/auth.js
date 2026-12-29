@@ -124,7 +124,7 @@
             (opts.fields || []).forEach(function (f) { data[f] = $('#' + f).val(); });
             var btn = $('#submit, #test').prop('disabled', true);
             api('register', data).done(function (res) {
-                alert('Signed up successfully');
+                alert(res.message);
                 w.location.href = res.redirect;
             }).fail(function (m) {
                 alert(m);

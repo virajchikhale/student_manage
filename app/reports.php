@@ -62,9 +62,10 @@ $fmt  = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.')
 
 <?php } elseif ($type === 'attendance') {
     $rows = report_attendance($course, $from, $to);
-    $held = $rows ? max(array_column($rows, 'held')) : 0;
-    $avg  = $rows ? array_sum(array_column($rows, 'pct')) / count($rows) : 0;
-    $low  = count(array_filter($rows, fn ($r) => $r['held'] > 0 && $r['pct'] < MIN_ATTENDANCE)); ?>
+    $held = sessions_held($course, $from, $to);
+    $seen = array_filter($rows, fn ($r) => $r['held'] > 0);   // no sessions is not 0%
+    $avg  = $seen ? array_sum(array_column($seen, 'pct')) / count($seen) : 0;
+    $low  = count(array_filter($seen, fn ($r) => $r['pct'] < MIN_ATTENDANCE)); ?>
 <div class="grid grid-3 keep-2 mb-grid">
     <?php echo stat_card('fa-calendar-alt', 'Sessions held', $held, 'brand'); ?>
     <?php echo stat_card('fa-percent', 'Average attendance', $held ? number_format($avg, 1) . '%' : '—', $held ? attendance_tone($avg) : 'brand'); ?>

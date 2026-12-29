@@ -2,7 +2,7 @@
 /* Report queries shared by app/reports.php (screen) and app/export.php (CSV). */
 declare(strict_types=1);
 
-/** One row per student of the course: sessions held / attended / pct within the date range. */
+/** Sessions held / attended / pct within the date range: the current class, plus anyone else marked in it (moved on, left). */
 function report_attendance(array $course, ?string $from, ?string $to): array
 {
     $args = [$course['id']];
@@ -16,7 +16,7 @@ function report_attendance(array $course, ?string $from, ?string $to): array
                 COUNT(a.id) FILTER (WHERE a.status = 'L') AS late,
                 COUNT(a.id) FILTER (WHERE a.status = 'A') AS absent
          FROM student s LEFT JOIN attendance a ON a.student_id = s.id AND a.course_id = ? $range
-         WHERE s.department_id = ? AND s.semester = ? AND s.status = 'active'
+         WHERE (s.department_id = ? AND s.semester = ? AND s.status = 'active') OR a.id IS NOT NULL
          GROUP BY s.id ORDER BY s.roll_no"
     );
     // placeholders appear in this order: course (JOIN), range, department, semester
@@ -30,7 +30,18 @@ function report_attendance(array $course, ?string $from, ?string $to): array
     return $rows;
 }
 
-/** [exams, rows]: every student with marks per exam, total, percentage and grade. */
+/** Days the course met within the date range. One student may have missed some, for example by joining later. */
+function sessions_held(array $course, ?string $from, ?string $to): int
+{
+    $st = db()->prepare(
+        'SELECT COUNT(DISTINCT att_date) FROM attendance
+         WHERE course_id = ? AND att_date >= COALESCE(?::date, att_date) AND att_date <= COALESCE(?::date, att_date)'
+    );
+    $st->execute([$course['id'], $from, $to]);
+    return (int) $st->fetchColumn();
+}
+
+/** [exams, rows]: the current class plus anyone else with marks in the course; marks per exam, total, percentage and grade. */
 function report_results(array $course): array
 {
     $st = db()->prepare('SELECT id, title, max_marks FROM exam WHERE course_id = ? ORDER BY exam_date, id');
@@ -43,8 +54,15 @@ function report_results(array $course): array
     foreach ($st->fetchAll() as $m) {
         $marks[(int) $m['student_id']][(int) $m['exam_id']] = (float) $m['marks'];
     }
+    $st = db()->prepare(
+        "SELECT s.id, s.roll_no, s.first_name, s.last_name FROM student s
+         WHERE (s.department_id = ? AND s.semester = ? AND s.status = 'active')
+            OR s.id IN (SELECT m.student_id FROM mark m JOIN exam e ON e.id = m.exam_id WHERE e.course_id = ?)
+         ORDER BY s.roll_no"
+    );
+    $st->execute([$course['department_id'], $course['semester'], $course['id']]);
     $rows = [];
-    foreach (roster($course) as $s) {
+    foreach ($st->fetchAll() as $s) {
         $got = $max = 0.0;
         $per = [];
         foreach ($exams as $e) {

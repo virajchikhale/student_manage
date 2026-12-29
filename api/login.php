@@ -18,23 +18,21 @@ if (rate_blocked('login', $acctKey, 5, 900) || rate_blocked('login_ip', $ip, 30,
 }
 
 $table = ROLES[$role]['table'];
-$st = db()->prepare("SELECT id, password FROM $table WHERE email = ?");
-$st->execute([$email]);
-$u = $st->fetch();
+$u = find_account($role, $email);
 
 $ok = false;
 if ($u) {
     if (password_verify($pass, $u['password'])) {
         $ok = true;
         if (password_needs_rehash($u['password'], PASSWORD_DEFAULT)) {
-            db()->prepare("UPDATE $table SET password = ? WHERE id = ?")
-                ->execute([password_hash($pass, PASSWORD_DEFAULT), $u['id']]);
+            $u['password'] = password_hash($pass, PASSWORD_DEFAULT);
+            db()->prepare("UPDATE $table SET password = ? WHERE id = ?")->execute([$u['password'], $u['id']]);
         }
     } elseif (strlen($u['password']) === 32 && hash_equals($u['password'], md5($pass))) {
         // Account created by the old version (unsalted MD5): accept once and upgrade the hash
         $ok = true;
-        db()->prepare("UPDATE $table SET password = ? WHERE id = ?")
-            ->execute([password_hash($pass, PASSWORD_DEFAULT), $u['id']]);
+        $u['password'] = password_hash($pass, PASSWORD_DEFAULT);
+        db()->prepare("UPDATE $table SET password = ? WHERE id = ?")->execute([$u['password'], $u['id']]);
     }
 } else {
     password_verify($pass, '$2y$10$usesomesillystringforsaltsalt.0123456789abcdefghijklmn'); // equalise timing
@@ -47,5 +45,11 @@ if (!$ok) {
 }
 
 rate_clear('login', $acctKey);
-login_session($role, (int) $u['id']);
+if (!is_approved($u)) {
+    fail('Your account is waiting for approval.', 403);
+}
+if (is_inactive($u)) {
+    fail('Your account is inactive. Please contact your department.', 403);
+}
+login_session($role, (int) $u['id'], $u['password']);
 json_out(['ok' => true, 'redirect' => url(ROLES[$role]['home'])]);

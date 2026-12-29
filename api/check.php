@@ -3,6 +3,8 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 api_guard();
 
+limit_identity_checks();
+
 $field = post('field');
 $value = post('value');
 if ($field === 'email' && valid_email($value)) {

@@ -2,6 +2,10 @@
 
 A web-based **Student Management System** built with PHP 8, PostgreSQL, and Bootstrap 4. This application provides a hierarchical, multi-role platform for managing academic institutions — from Admin oversight down to Teacher registration — with OTP-based email verification, session authentication, and a responsive admin dashboard.
 
+![Results report of one course as a head of department sees it, with invented demo data](site/assets/hod.webp)
+
+`site/` holds a one-page screenshot tour by role. It is published with GitHub Pages by running the `pages` workflow by hand.
+
 ---
 
 ## 📋 Table of Contents
@@ -33,6 +37,7 @@ A web-based **Student Management System** built with PHP 8, PostgreSQL, and Boot
 - **Notices** — Announcements for everyone, staff only or students only
 - **Role dashboards** — Stat cards, attendance trend, department / semester charts and "needs attention" lists (pure CSS, no chart library)
 - **My profile** — Everyone can edit their details and change their password
+- **Sign-up approval** — New HODs wait for a principal; new teachers wait for their HOD or a principal
 - **OTP Email Verification** — Every registration is secured with a one-time password sent via PHPMailer (SMTP)
 - **Multi-Step Registration Wizard** — Guided step-by-step registration forms for HODs and Teachers
 - **Forgot Password Flow** — Email-based OTP verification to securely reset passwords
@@ -74,9 +79,9 @@ student_manage/
 ├── registration/           ← Principal / HOD / Teacher registration wizards
 ├── portal/                 ← Dashboard after principal / HOD / teacher / student login
 ├── app/                    ← Shared pages: students, student, courses, attendance, exams, marks,
-│                             reports, export (CSV), notices, staff, profile
+│                             reports, export (CSV), notices, staff (and sign-up approval), profile
 ├── api/                    ← JSON endpoints: login, register, otp, check, reset_password, admin,
-│                             student, course, attendance, marks, notice, profile
+│                             student, course, attendance, marks, notice, profile, staff
 ├── includes/
 │   ├── bootstrap.php       ← env config, PDO, session, CSRF, OTP, mail helpers
 │   ├── domain.php          ← permissions (who sees / edits what), grades, attendance maths
@@ -87,6 +92,7 @@ student_manage/
 │   └── js/auth.js          ← client for the login / registration forms
 ├── email/phpmailer/        ← PHPMailer library (used by includes/bootstrap.php)
 ├── database/               ← schema.sql, seed.php (demo data)
+├── site/                   ← static screenshot tour (GitHub Pages), not part of the app
 ├── tests/smoke.sh          ← black-box smoke + security test (run in CI)
 ├── Dockerfile, docker-compose.yml, docker-compose.prod.yml, stop.sh, .env.example
 ```
@@ -108,9 +114,9 @@ Admin
 | Role          | Login Portal         | Registration                  | Reports To    |
 |---------------|----------------------|-------------------------------|---------------|
 | **Admin**     | `admin/index.php`    | `admin/register.php`          | —             |
-| **Principal** | `login/principal_reg.php` | `registration/principal_reg.php` | Admin    |
-| **HOD**       | `login/hod_login.php`| `registration/hod_reg.php`    | Principal     |
-| **Teacher**   | `login/teacher_reg.php` | `registration/teacher_reg.php` | HOD        |
+| **Principal** | `login/principal_reg.php` | `registration/principal_reg.php`, needs a code from an admin | Admin    |
+| **HOD**       | `login/hod_login.php`| `registration/hod_reg.php`, a principal approves | Principal     |
+| **Teacher**   | `login/teacher_reg.php` | `registration/teacher_reg.php`, the HOD or a principal approves | HOD        |
 | **Student**   | `login/student_login.php` | created by Admin / Principal / HOD | —       |
 
 ### What each role can do
@@ -118,6 +124,8 @@ Admin
 | | Admin | Principal | HOD | Teacher | Student |
 |---|:-:|:-:|:-:|:-:|:-:|
 | Departments, accounts, principal codes | ✔ | | | | |
+| Approve new HODs | | ✔ | | | |
+| Approve new teachers | | ✔ | own department | | |
 | Add / edit / delete students and courses | ✔ | ✔ | own department | | |
 | View students and courses | all | all | own department | own department | self / own class |
 | Take attendance, create exams, enter marks | ✔ | ✔ | own department | own courses | |
@@ -125,7 +133,18 @@ Admin
 | Post notices | ✔ | ✔ | ✔ | ✔ | read only |
 | See own attendance, results, notices | | | | | ✔ |
 
-> **HOD Registration Note:** A HOD must select an available (unassigned) department and a reporting Principal during registration. Once a HOD is assigned to a department, that department is marked as occupied and unavailable for other HODs.
+> **HOD Registration Note:** A HOD must select an available (unassigned) department and a reporting Principal during registration. Once a HOD is assigned to a department, that department is marked as occupied and unavailable for other HODs. Rejecting the sign-up frees the department again.
+
+### First accounts on a new installation
+
+Teachers and HODs cannot sign in until someone approves them, so the first accounts are created from the top down:
+
+1. The first admin comes from `ADMIN_EMAIL` / `ADMIN_PASSWORD`, or from the admin sign-up page while no admin exists.
+2. The admin generates a principal code on the dashboard. The first principal registers with it and can sign in at once. Each code works once.
+3. HODs register, and the principal approves them under **Staff**.
+4. Teachers register, and their HOD or a principal approves them under **Staff**.
+
+An admin cannot approve sign-ups, but can delete any account and issue a new principal code if no principal is left.
 
 ---
 
@@ -139,19 +158,19 @@ The application connects to a PostgreSQL database named **`student_management`**
 |------------------|------------------------------------------------------------------------|
 | `admin_reg`      | `id`, `first_name`, `last_name`, `email`, `phone`, `password`          |
 | `principal_reg`  | `id`, `first_name`, `last_name`, `email`, `phone`, `password`          |
-| `hod_reg`        | `id`, `first_name`, `last_name`, `email`, `phone`, `password`, `report_to`, `department_id` |
-| `teacher_reg`    | `id`, `first_name`, `last_name`, `email`, `phone`, `password`, `report_to`, `department_id` |
+| `hod_reg`        | `id`, `first_name`, `last_name`, `email`, `phone`, `password`, `report_to`, `department_id`, `approved` |
+| `teacher_reg`    | `id`, `first_name`, `last_name`, `email`, `phone`, `password`, `report_to`, `department_id`, `approved` |
 | `department`     | `id`, `name`, `status` (`0` = available, `1` = assigned)              |
-| `student`        | `id`, `roll_no`, name, `email`, `phone`, `password`, `department_id`, `semester`, `status` (active / inactive / graduated), guardian + address details |
+| `student`        | `id`, `roll_no`, name, `email`, `phone`, `password`, `department_id`, `semester`, `status` (active / inactive / graduated; inactive students cannot sign in), guardian + address details |
 | `course`         | `id`, `code`, `name`, `department_id`, `semester`, `credits`, `teacher_id` |
 | `attendance`     | `course_id`, `student_id`, `att_date`, `status` (`P` / `A` / `L`) — unique per course, student and day |
 | `exam`, `mark`   | an exam belongs to a course (`title`, `exam_date`, `max_marks`); `mark` is one student's score |
 | `notice`         | `title`, `body`, `audience` (all / staff / students), author |
 
 > Passwords are stored with `password_hash()` (bcrypt). Accounts from the old MD5 version still work and are upgraded on first login.
-> A course is taught to every *active* student with the same department and semester, so there is no separate enrolment table.
+> A course is taught to every *active* student with the same department and semester, so there is no separate enrolment table. Reports also list students who have since moved on, if they have marks or attendance in the course.
 > Grades: A+ ≥ 90, A ≥ 80, B+ ≥ 70, B ≥ 60, C ≥ 50, D ≥ 40 (pass mark), F below. Minimum attendance: 75 %. Both are constants in `includes/domain.php`.
-> `details` holds the principal verification codes an admin generates on the dashboard.
+> `details` holds the unused principal verification codes; a code is deleted when a principal registers with it.
 
 ---
 
@@ -163,6 +182,7 @@ Mail is sent with **PHPMailer** through the SMTP server configured by the `SMTP_
 |---------------|------------------------------------------|
 | OTP           | Entering an email on a registration page / on the forgot-password page |
 | Welcome       | After successful registration            |
+| Approved      | When a teacher or HOD sign-up is approved |
 | Password alert| After a successful password change       |
 
 ### OTP Flow
@@ -184,13 +204,14 @@ See [SETUP.md](./SETUP.md) for full installation and configuration instructions.
 
 - All SQL uses prepared statements; table names come from a fixed whitelist. Output is escaped through shared helpers.
 - Passwords use `password_hash`; login also equalises timing for unknown accounts.
-- Sessions are server-side (`SMSSESSID`): HttpOnly, SameSite=Lax, `Secure` over HTTPS, ID regenerated on login. Every state-changing API call needs a CSRF token.
+- Sessions are server-side (`SMSSESSID`): HttpOnly, SameSite=Lax, `Secure` over HTTPS, ID regenerated on login. Changing or resetting a password ends every other session of that account. Every state-changing API call needs a CSRF token.
+- Teacher and HOD sign-ups cannot sign in, and are refused by every page and endpoint, until they are approved.
 - Every endpoint re-checks the caller's role and department/course scope on the server; the UI hiding a button is never the control.
-- **Rate limiting is stored in the database** (table `rate_limit`), so it cannot be dodged by dropping the session cookie: 5 failed logins per address+account and 30 per address in 15 minutes; 5 OTP e-mails per address and 30 per client per hour; 10 wrong principal verification codes per client per hour. Behind a proxy set `TRUST_PROXY=true` so the real client address is used.
+- **Rate limiting is stored in the database** (table `rate_limit`), so it cannot be dodged by dropping the session cookie: 5 failed logins per address+account and 30 per address in 15 minutes; 5 OTP e-mails per address and 30 per client per hour; 10 wrong principal verification codes per client per hour; 120 sign-up checks for an already registered email or phone per client per hour. Behind a proxy set `TRUST_PROXY=true` so the real client address is used.
 - OTPs are random, stored only as a keyed hash, expire after 10 minutes, allow 5 tries and are single-use.
 - Apache sends `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and a Content-Security-Policy; directory listing is off; `.env`, `database/`, `email/`, `docker/` and `*.md/*.sql` are never served; version banners are hidden.
 - Admin sign-up is only open for the very first admin, or to a signed-in admin. **In production create the first admin with `ADMIN_EMAIL` / `ADMIN_PASSWORD`** (the production compose file requires them), otherwise whoever reaches a fresh install first can claim it.
-- SMTP credentials come only from the environment. An old hard-coded Gmail app password remains in the git history of this repository: it **must be revoked** (Google Account > Security > App passwords).
+- SMTP credentials come only from the environment. **Two different Gmail logins** from early versions remain in the public git history of this repository. The owner must revoke or change **both** (Google Account > Security); removing them from history would not be enough.
 
 ---
 
@@ -210,13 +231,13 @@ docker compose exec db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > back
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"' < backup.sql
 ```
 
-Existing databases pick up schema changes (such as the `rate_limit` table) automatically: the `seed` service re-applies the idempotent `database/schema.sql` on every start.
+Existing databases pick up schema changes (such as the `rate_limit` table or the `approved` columns) automatically: the `seed` service re-applies the idempotent `database/schema.sql` on every start. Without Docker, apply that file by hand after updating. Teachers and HODs who already had an account stay approved. Everyone has to sign in again once.
 
 ---
 
 ## 🧪 Testing
 
-`tests/smoke.sh` is a black-box test of a running stack (demo mode): availability, blocked files, security headers, CSRF and authorization checks, and that the login and OTP rate limits hold even when every request uses a fresh session.
+`tests/smoke.sh` is a black-box test of a running stack (demo mode): availability, blocked files, security headers, CSRF and authorization checks, sign-up approval, single-use principal codes, sessions ending with a password change, reports after a semester change, and that the login and OTP rate limits hold even when every request uses a fresh session.
 
 ```bash
 DEMO=true docker compose up -d --build
@@ -230,6 +251,7 @@ CI (`.github/workflows/ci.yml`) lints every PHP file, validates both compose fil
 ## ⚠️ Known Limitations
 
 - **No automated unit tests** for the PHP code yet; coverage comes from `tests/smoke.sh` (HTTP level).
+- **Email case:** new addresses are stored in lower case and sign-in ignores case. If two old accounts differ only in case, each must sign in with its exact spelling.
 - **No second factor** and no password rules beyond a minimum length of 8.
 - **Legacy hashes:** accounts that still carry an unsalted MD5 password from the very first version are accepted once and upgraded to `password_hash` at their next login.
 - **OTPs live in the browser session**, so a code only works in the browser that requested it.
