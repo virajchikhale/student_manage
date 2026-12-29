@@ -39,6 +39,8 @@ switch (post('action')) {
         $first = post('first_name');
         $last  = post('last_name');
         $email = post('email');
+        // keep the stored spelling when only the letter case differs
+        $email = $old && strcasecmp($old['email'], $email) === 0 ? $old['email'] : strtolower($email);
         $phone = post('phone');
         $dept  = $me['role'] === 'hod' ? (int) $me['department_id'] : (int) post('department_id');
         $sem   = (int) post('semester');
@@ -78,7 +80,7 @@ switch (post('action')) {
         if ($roll !== '' && !preg_match('/^[A-Z0-9][A-Z0-9\-\/]{0,29}$/', $roll)) {
             fail('Roll number may only contain letters, digits, - and /.');
         }
-        if ((!$old || strcasecmp($old['email'], $email) !== 0) && identity_taken('email', $email)) {
+        if ((!$old || $old['email'] !== $email) && identity_taken('email', $email)) {
             fail('This email already exists in the system.');
         }
         if ((!$old || $old['phone'] !== $phone) && identity_taken('phone', $phone)) {

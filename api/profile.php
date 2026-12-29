@@ -33,7 +33,9 @@ switch (post('action')) {
         if (strlen($new) < 8) {
             fail('The new password must be at least 8 characters.');
         }
-        $pdo->prepare("UPDATE $table SET password = ? WHERE id = ?")->execute([password_hash($new, PASSWORD_DEFAULT), $me['id']]);
+        $hash = password_hash($new, PASSWORD_DEFAULT);
+        $pdo->prepare("UPDATE $table SET password = ? WHERE id = ?")->execute([$hash, $me['id']]);
+        login_session($me['role'], (int) $me['id'], $hash);   // this session stays signed in, the others end
         send_mail($me['email'], 'Alert from ' . env('MAIL_FROM_NAME', 'Student Management'),
             'The password for ' . e($me['email']) . ' has been changed. If this was not you, contact your administrator.');
         break;

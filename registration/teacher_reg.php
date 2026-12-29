@@ -105,7 +105,7 @@ $pdo = db();
 										<select class="form-control" id="department" name="department" onchange=selectnone(this.id)>
 										<option value="none">Select Your Department (departments with an HOD)</option>
 										<?php
-											foreach ($pdo->query("SELECT d.id, d.name FROM department d WHERE EXISTS (SELECT 1 FROM hod_reg h WHERE h.department_id = d.id) ORDER BY d.name") as $row) { ?>
+											foreach ($pdo->query("SELECT d.id, d.name FROM department d WHERE EXISTS (SELECT 1 FROM hod_reg h WHERE h.department_id = d.id AND h.approved) ORDER BY d.name") as $row) { ?>
 												<option value="<?php echo $row['id']; ?>"><?php echo e($row['name']); ?></option>
 											<?php } ?> 
 										</select>

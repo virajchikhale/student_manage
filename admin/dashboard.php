@@ -9,7 +9,8 @@ $people = [];
 foreach (['admin_reg' => ['Admins', 'fa-cog', 'secondary'], 'principal_reg' => ['Principals', 'fa-briefcase', 'brand'],
           'hod_reg' => ['HODs', 'fa-shield-alt', 'info'], 'teacher_reg' => ['Teachers', 'fa-id-badge', 'success'],
           'department' => ['Departments', 'fa-building', 'warning']] as $table => [$label, $icon, $tone]) {
-    $people[] = stat_card($icon, $label, (int) $pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn(), $tone);
+    $where = in_array($table, ['hod_reg', 'teacher_reg'], true) ? ' WHERE approved' : '';
+    $people[] = stat_card($icon, $label, (int) $pdo->query("SELECT COUNT(*) FROM $table$where")->fetchColumn(), $tone);
 }
 $codes = $pdo->query('SELECT id, principal_verification AS code, created_at FROM details ORDER BY id')->fetchAll();
 ?>

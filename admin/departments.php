@@ -4,8 +4,8 @@ require_once __DIR__ . '/admin_includes/layout.php';
 admin_header('Departments', 'departments');
 
 $rows = db()->query(
-    "SELECT d.id, d.name, NULLIF(TRIM(CONCAT(h.first_name, ' ', h.last_name)), '') AS hod,
-            (SELECT COUNT(*) FROM teacher_reg t WHERE t.department_id = d.id) AS teachers,
+    "SELECT d.id, d.name, NULLIF(TRIM(CONCAT(h.first_name, ' ', h.last_name, CASE WHEN NOT h.approved THEN ' (pending)' END)), '') AS hod,
+            (SELECT COUNT(*) FROM teacher_reg t WHERE t.department_id = d.id AND t.approved) AS teachers,
             (SELECT COUNT(*) FROM student s WHERE s.department_id = d.id) AS students,
             (SELECT COUNT(*) FROM course c WHERE c.department_id = d.id) AS courses
      FROM department d LEFT JOIN hod_reg h ON h.department_id = d.id ORDER BY d.name"

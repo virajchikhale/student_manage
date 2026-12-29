@@ -142,7 +142,8 @@ function current_user(): ?array
     $st = db()->prepare('SELECT * FROM ' . ROLES[$a['role']]['table'] . ' WHERE id = ?');
     $st->execute([$a['id']]);
     $u = $st->fetch();
-    if (!$u) {                       // account deleted while logged in
+    // account deleted, waiting for approval, made inactive, or password changed since this session signed in
+    if (!$u || !is_approved($u) || is_inactive($u) || !hash_equals(password_mark($u['password']), (string) ($a['pw'] ?? ''))) {
         unset($_SESSION['auth']);
         return null;
     }
@@ -161,10 +162,40 @@ function require_login(string ...$roles): array
     return $u;
 }
 
-function login_session(string $role, int $id): void
+function login_session(string $role, int $id, string $passwordHash): void
 {
     session_regenerate_id(true);
-    $_SESSION['auth'] = ['role' => $role, 'id' => $id];
+    $_SESSION['auth'] = ['role' => $role, 'id' => $id, 'pw' => password_mark($passwordHash)];
+}
+
+/** Kept in the session, so changing the password ends every session opened with the old one. */
+function password_mark(string $passwordHash): string
+{
+    return hash('sha256', $passwordHash);
+}
+
+/** Teachers and HODs who signed up wait for approval; the other tables have no such column. */
+function is_approved(array $account): bool
+{
+    return (bool) ($account['approved'] ?? true);
+}
+
+/** Only students have a status. Graduated students keep access to their own results. */
+function is_inactive(array $account): bool
+{
+    return ($account['status'] ?? '') === 'inactive';
+}
+
+/** Account by email, ignoring case. If two accounts differ only in case, only the exact spelling matches. */
+function find_account(string $role, string $email): ?array
+{
+    $st = db()->prepare('SELECT * FROM ' . ROLES[$role]['table'] . ' WHERE lower(email) = ? ORDER BY (email = ?) DESC LIMIT 2');
+    $st->execute([strtolower($email), $email]);
+    $rows = $st->fetchAll();
+    if (count($rows) > 1 && $rows[0]['email'] !== $email) {
+        return null;
+    }
+    return $rows[0] ?? null;
 }
 
 /** Admin sign-up is only open for the very first admin, or to a logged-in admin adding another. */
@@ -224,9 +255,19 @@ function role_param(string $key = 'role'): string
     return $r;
 }
 
-/** Is this email or phone already used by any role? */
+/** Sign-up tells callers whether an email or phone is registered, so cap how often one address may ask. */
+function limit_identity_checks(): void
+{
+    rate_limit_or_fail('identity_ip', client_ip(), 120, 3600, 'Too many checks. Please try again in an hour.');
+}
+
+/** Is this email (in any letter case) or phone already used by any role? */
 function identity_taken(string $column, string $value): bool
 {
+    if ($column === 'email') {
+        $column = 'lower(email)';
+        $value  = strtolower($value);
+    }
     foreach (ROLES as $r) {
         $st = db()->prepare("SELECT 1 FROM {$r['table']} WHERE $column = ? LIMIT 1");
         $st->execute([$value]);
@@ -251,7 +292,7 @@ function valid_phone(string $s): bool
 
 function otp_key(string $purpose, string $role, string $email): string
 {
-    return $purpose . '|' . $role . '|' . strtolower($email);
+    return $purpose . '|' . $role . '|' . $email;
 }
 
 function otp_issue(string $purpose, string $role, string $email): string

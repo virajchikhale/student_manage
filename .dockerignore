@@ -12,3 +12,4 @@ tests
 .github
 LICENSE
 docker-compose.prod.yml
+site

@@ -18,21 +18,21 @@ if (!valid_email($email)) {
 rate_limit_or_fail('otp_email', $purpose . '|' . $role . '|' . $email, 5, 3600, 'Too many OTP requests for this email. Please try again in an hour.');
 rate_limit_or_fail('otp_ip', client_ip(), 30, 3600, 'Too many OTP requests. Please try again later.');
 
-$table = ROLES[$role]['table'];
-$st = db()->prepare("SELECT 1 FROM $table WHERE email = ?");
-$st->execute([$email]);
-$exists = (bool) $st->fetchColumn();
-
 if ($purpose === 'reg') {
     if ($role === 'admin' && !admin_signup_open()) {
         fail('Admin registration is closed.', 403);
     }
+    $email = strtolower($email);
     if (identity_taken('email', $email)) {
         fail('This email already exists in the system.');
     }
-} elseif (!$exists) {
-    // Do not reveal which emails are registered
-    json_out(['ok' => true]);
+} else {
+    $account = find_account($role, $email);
+    if (!$account) {
+        // Do not reveal which emails are registered
+        json_out(['ok' => true]);
+    }
+    $email = $account['email'];   // the code goes to, and only works for, the account's own address
 }
 
 $otp = otp_issue($purpose, $role, $email);

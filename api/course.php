@@ -34,7 +34,7 @@ switch (post('action')) {
             fail('Please check the semester and credits.');
         }
         if ($teacher) {
-            $st = $pdo->prepare('SELECT 1 FROM teacher_reg WHERE id = ? AND department_id = ?');
+            $st = $pdo->prepare('SELECT 1 FROM teacher_reg WHERE id = ? AND department_id = ? AND approved');
             $st->execute([$teacher, $dept]);
             if (!$st->fetchColumn()) {
                 fail('The teacher must belong to the same department.');

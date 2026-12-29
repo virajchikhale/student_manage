@@ -69,7 +69,7 @@ function dashboard_staff(array $me): void
         $stats = [
             stat_card('fa-graduation-cap', 'Active students', $students, 'brand'),
             stat_card('fa-book', 'Courses', (int) scalar("SELECT COUNT(*) FROM course $cw"), 'info'),
-            stat_card('fa-id-badge', 'Teachers', (int) scalar('SELECT COUNT(*) FROM teacher_reg' . ($scope ? ' WHERE department_id = ' . (int) $scope : '')), 'success'),
+            stat_card('fa-id-badge', 'Teachers', (int) scalar('SELECT COUNT(*) FROM teacher_reg WHERE approved' . ($scope ? ' AND department_id = ' . (int) $scope : '')), 'success'),
             stat_card('fa-calendar-check', 'Average attendance', $days ? number_format($overall, 1) . '%' : '—', $days ? attendance_tone($overall) : 'brand'),
         ];
     }

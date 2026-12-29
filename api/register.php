@@ -9,7 +9,7 @@ if ($role === 'student') {
 }
 $first = post('fname');
 $last  = post('lname');
-$email = post('email');
+$email = strtolower(post('email'));
 $phone = post('phoneno');
 $pass  = $_POST['password'] ?? '';
 $pass  = is_string($pass) ? $pass : '';
@@ -67,7 +67,7 @@ if ($role === 'hod') {
     }
 }
 if ($role === 'teacher') {
-    $st = $pdo->prepare('SELECT id FROM hod_reg WHERE department_id = ?');
+    $st = $pdo->prepare('SELECT id FROM hod_reg WHERE department_id = ? AND approved');
     $st->execute([$deptId]);
     $reportTo = $st->fetchColumn();
     if (!$reportTo) {
@@ -75,6 +75,7 @@ if ($role === 'teacher') {
     }
 }
 
+limit_identity_checks();
 if (identity_taken('email', $email)) {
     fail('This email already exists in the system.');
 }
@@ -89,8 +90,16 @@ $table = ROLES[$role]['table'];
 $hash  = password_hash($pass, PASSWORD_DEFAULT);
 try {
     $pdo->beginTransaction();
+    if ($role === 'principal') {           // the code is single-use, even for two sign-ups at once
+        $st = $pdo->prepare('DELETE FROM details WHERE principal_verification = ?');
+        $st->execute([post('code')]);
+        if ($st->rowCount() === 0) {
+            $pdo->rollBack();
+            fail('Please enter a valid admin verification code.');
+        }
+    }
     if ($role === 'hod' || $role === 'teacher') {
-        $pdo->prepare("INSERT INTO $table (first_name, last_name, email, phone, password, report_to, department_id) VALUES (?,?,?,?,?,?,?)")
+        $pdo->prepare("INSERT INTO $table (first_name, last_name, email, phone, password, report_to, department_id, approved) VALUES (?,?,?,?,?,?,?,FALSE)")
             ->execute([$first, $last, $email, $phone, $hash, $reportTo, $deptId]);
         if ($role === 'hod') {
             $pdo->prepare('UPDATE department SET status = 1 WHERE id = ?')->execute([$deptId]);
@@ -108,6 +117,11 @@ try {
     throw $ex;
 }
 
+$next = match ($role) {
+    'hod'     => 'You can sign in once a principal has approved your account.',
+    'teacher' => 'You can sign in once your HOD or a principal has approved your account.',
+    default   => 'You can now sign in.',
+};
 send_mail($email, 'Welcome to ' . env('MAIL_FROM_NAME', 'Student Management'),
-    'Thank you for registering as ' . ROLES[$role]['label'] . '. You can now sign in.');
-json_out(['ok' => true, 'redirect' => url(ROLES[$role]['login'])]);
+    'Thank you for registering as ' . ROLES[$role]['label'] . '. ' . $next);
+json_out(['ok' => true, 'message' => 'Signed up successfully. ' . $next, 'redirect' => url(ROLES[$role]['login'])]);

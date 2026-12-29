@@ -42,7 +42,7 @@ function person(PDO $pdo, string $table, string $first, string $last, string $em
         $st->execute([$first, $last, $email, $phone, $hash]);
         return (int) $st->fetchColumn();
     }
-    $st = $pdo->prepare("INSERT INTO $table (first_name, last_name, email, phone, password, report_to, department_id) VALUES (?,?,?,?,?,?,?) RETURNING id");
+    $st = $pdo->prepare("INSERT INTO $table (first_name, last_name, email, phone, password, report_to, department_id, approved) VALUES (?,?,?,?,?,?,?,TRUE) RETURNING id");
     $st->execute([$first, $last, $email, $phone, $hash, $reportTo, $dept]);
     $id = (int) $st->fetchColumn();
     if ($table === 'hod_reg') {
@@ -173,6 +173,6 @@ if (demo_mode()) {
 $adminEmail = (string) env('ADMIN_EMAIL', '');
 $adminPass  = (string) env('ADMIN_PASSWORD', '');
 if ($adminEmail !== '' && $adminPass !== '' && (int) $pdo->query('SELECT COUNT(*) FROM admin_reg')->fetchColumn() === 0) {
-    person($pdo, 'admin_reg', 'Site', 'Admin', $adminEmail, '+91 90000 00000', password_hash($adminPass, PASSWORD_DEFAULT));
+    person($pdo, 'admin_reg', 'Site', 'Admin', strtolower($adminEmail), '+91 90000 00000', password_hash($adminPass, PASSWORD_DEFAULT));
     echo "Created admin $adminEmail\n";
 }
